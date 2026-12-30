@@ -22,7 +22,8 @@
       "planId": "anual",
       "paymentMethod": "PIX",
       "price": 850,
-      "expiresAt": "2027-12-30"
+      "expiresAt": "2027-12-30",
+      "deviceId": "CC-TH7H-9RUH"
     },
     {
       "companyName": "teste",
