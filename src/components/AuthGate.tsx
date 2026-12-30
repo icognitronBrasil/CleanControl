@@ -10,6 +10,7 @@ const TRIAL_START_KEY = 'cleancontrol_trial_started_at';
 const TRIAL_EMAIL_KEY = 'cleancontrol_trial_email';
 const TRIAL_DAYS = 7;
 const TRIAL_MS = TRIAL_DAYS * 24 * 60 * 60 * 1000;
+const WEB3FORMS_ACCESS_KEY = '779daa8b-6536-4e51-a2b6-856ebfc38c2c';
 
 export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   const [session, setSession] = useState<{
@@ -25,6 +26,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   const [showTrialEmailPrompt, setShowTrialEmailPrompt] = useState(false);
   const [trialEmail, setTrialEmail] = useState('');
   const [trialError, setTrialError] = useState('');
+  const [trialSubmitting, setTrialSubmitting] = useState(false);
 
   const trialStartedAt = Number(localStorage.getItem(TRIAL_START_KEY) || 0);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -111,27 +113,51 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
     setShowTrialEmailPrompt(true);
   };
 
-  const handleConfirmTrialEmail = (e: React.FormEvent) => {
+  const handleConfirmTrialEmail = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (trialSubmitting) return;
     const clean = trialEmail.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
       setTrialError('Informe um e-mail válido para liberar o teste gratuito.');
       return;
     }
+
+    setTrialError('');
+    setTrialSubmitting(true);
+
+    try {
+      const response = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          access_key: WEB3FORMS_ACCESS_KEY,
+          subject: `Login gratuito CleanControl (7 dias): ${clean}`,
+          from_name: 'CleanControl Web',
+          email: clean,
+          data_hora: new Date().toLocaleString('pt-BR'),
+          mensagem: `Houve login gratuito do e-mail ${clean} em ${new Date().toLocaleString('pt-BR')}.`,
+        }),
+      });
+      const result = await response.json();
+      if (!result.success) {
+        setTrialError(result.message || 'Erro ao enviar notificação.');
+        setTrialSubmitting(false);
+        return;
+      }
+    } catch {
+      setTrialError('Erro de conexão ao validar acesso.');
+      setTrialSubmitting(false);
+      return;
+    }
+
     if (!trialStartedAt) {
       localStorage.setItem(TRIAL_START_KEY, String(Date.now()));
     }
-    fetch('https://formsubmit.co/ajax/icognitron@gmail.com', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        _subject: `Login gratuito (7 dias): ${clean}`,
-        mensagem: `Houve login gratuito do e-mail ${clean} em ${new Date().toLocaleString('pt-BR')}.`,
-        email: clean,
-        data_hora: new Date().toLocaleString('pt-BR'),
-      }),
-    }).catch(() => {});
     localStorage.setItem(TRIAL_EMAIL_KEY, clean);
+    setTrialSubmitting(false);
     setShowTrialEmailPrompt(false);
     enterTrialSession(clean);
   };
@@ -250,9 +276,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase cursor-pointer"
+                  disabled={trialSubmitting}
+                  className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  OK
+                  {trialSubmitting ? 'Enviando...' : 'OK'}
                 </button>
               </div>
             </form>
