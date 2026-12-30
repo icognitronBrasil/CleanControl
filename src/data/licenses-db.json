@@ -11,6 +11,18 @@
       "paymentMethod": "PIX",
       "price": 0,
       "expiresAt": "2027-12-30"
+    },
+    {
+      "companyName": "atos",
+      "document": "",
+      "contactName": "",
+      "phone": "",
+      "email": "atosbrum@gmail.com",
+      "password": "atos2026",
+      "planId": "anual",
+      "paymentMethod": "PIX",
+      "price": 850,
+      "expiresAt": "2027-12-30"
     }
   ],
   "plans": [
