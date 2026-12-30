@@ -1,0 +1,60 @@
+// Arquivo de usuários pagantes criptografado (XOR + Base64)
+// Para adicionar ou atualizar clientes pagantes, edite scripts/manage-licenses.mjs e execute:
+// node scripts/manage-licenses.mjs
+
+const SECRET_KEY = 'CleanControl#2026!Licenca';
+
+// Payload criptografado contendo: [{ email, password, companyName, expiresAt }]
+const ENCRYPTED_LICENSES_PAYLOAD = 'GBdHBAMiBgJWSE0NR19ZXHZCIAwCCw0MDzceCg1AIAADWhAdTg8QQFNFUjsGEQFMWUMAAAAAAANdXkZETUABUV9fRkAiEC0EAwZDeU4mDQsiAS0bHBseTF4Qf1dVPgAZR0JBBDscDBMLMC4aVkhNXhMABx8HE2FaUkcTPg==';
+
+function xorDecrypt(encodedBase64: string, key: string): string {
+  try {
+    const bin = atob(encodedBase64);
+    let out = '';
+    for (let i = 0; i < bin.length; i++) {
+      out += String.fromCharCode(bin.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+    }
+    return out;
+  } catch {
+    return '[]';
+  }
+}
+
+export interface LicensedUser {
+  email: string;
+  password: string;
+  companyName: string;
+  expiresAt: string; // YYYY-MM-DD
+}
+
+export function getLicensedUsers(): LicensedUser[] {
+  try {
+    const json = xorDecrypt(ENCRYPTED_LICENSES_PAYLOAD, SECRET_KEY);
+    const parsed = JSON.parse(json);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function verifyLicensedUser(
+  email: string,
+  password: string
+): { valid: boolean; reason?: 'not_found' | 'expired'; user?: LicensedUser } {
+  const users = getLicensedUsers();
+  const normalizedEmail = email.trim().toLowerCase();
+  const found = users.find(
+    (u) => u.email.trim().toLowerCase() === normalizedEmail && u.password === password
+  );
+
+  if (!found) {
+    return { valid: false, reason: 'not_found' };
+  }
+
+  const expiry = new Date(`${found.expiresAt}T23:59:59`);
+  if (isNaN(expiry.getTime()) || Date.now() > expiry.getTime()) {
+    return { valid: false, reason: 'expired', user: found };
+  }
+
+  return { valid: true, user: found };
+}
