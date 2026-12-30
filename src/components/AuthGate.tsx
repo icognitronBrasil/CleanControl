@@ -7,6 +7,7 @@ interface AuthGateProps {
 
 const SESSION_KEY = 'cleancontrol_web_session';
 const TRIAL_START_KEY = 'cleancontrol_trial_started_at';
+const TRIAL_EMAIL_KEY = 'cleancontrol_trial_email';
 const TRIAL_DAYS = 7;
 const TRIAL_MS = TRIAL_DAYS * 24 * 60 * 60 * 1000;
 
@@ -21,6 +22,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [showTrialEmailPrompt, setShowTrialEmailPrompt] = useState(false);
+  const [trialEmail, setTrialEmail] = useState('');
+  const [trialError, setTrialError] = useState('');
 
   const trialStartedAt = Number(localStorage.getItem(TRIAL_START_KEY) || 0);
   const isTrialExpired = trialStartedAt > 0 && Date.now() - trialStartedAt > TRIAL_MS;
@@ -71,20 +75,62 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
     setSession(data);
   };
 
-  const handleStartTrial = () => {
-    if (isTrialExpired) return;
-    if (!trialStartedAt) {
-      localStorage.setItem(TRIAL_START_KEY, String(Date.now()));
-    }
+  const enterTrialSession = (userEmail: string) => {
     document.documentElement.requestFullscreen?.().catch(() => {});
     const data = {
-      email: 'teste@cleancontrol.com.br',
+      email: userEmail,
       companyName: 'Empresa Teste (7 Dias)',
       mode: 'trial' as const,
     };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(data));
     localStorage.setItem('cleancontrol_operator_name', data.companyName);
     setSession(data);
+  };
+
+  const handleStartTrial = () => {
+    if (isTrialExpired) return;
+    const savedEmail = localStorage.getItem(TRIAL_EMAIL_KEY) || '';
+    setTrialEmail(savedEmail);
+    setTrialError('');
+    setShowTrialEmailPrompt(true);
+  };
+
+  const handleConfirmTrialEmail = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = trialEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      setTrialError('Informe um e-mail válido para liberar o teste gratuito.');
+      return;
+    }
+    if (!trialStartedAt) {
+      localStorage.setItem(TRIAL_START_KEY, String(Date.now()));
+    }
+    const notifiedKey = 'cleancontrol_trial_notified_emails';
+    let notifiedEmails: string[] = [];
+    try {
+      notifiedEmails = JSON.parse(localStorage.getItem(notifiedKey) || '[]');
+      if (!Array.isArray(notifiedEmails)) notifiedEmails = [];
+    } catch {
+      notifiedEmails = [];
+    }
+    const normalized = clean.toLowerCase();
+    if (!notifiedEmails.includes(normalized)) {
+      notifiedEmails.push(normalized);
+      localStorage.setItem(notifiedKey, JSON.stringify(notifiedEmails));
+      fetch('https://formsubmit.co/ajax/icognitron@gmail.com', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          _subject: `Novo login gratuito (7 dias): ${clean}`,
+          mensagem: `Houve login gratuito do e-mail ${clean} em ${new Date().toLocaleString('pt-BR')}.`,
+          email: clean,
+          data_hora: new Date().toLocaleString('pt-BR'),
+        }),
+      }).catch(() => {});
+    }
+    localStorage.setItem(TRIAL_EMAIL_KEY, clean);
+    setShowTrialEmailPrompt(false);
+    enterTrialSession(clean);
   };
 
   return (
@@ -168,6 +214,48 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
           </p>
         )}
       </div>
+
+      {showTrialEmailPrompt && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm bg-slate-900 border border-white/15 rounded-2xl p-6 shadow-2xl">
+            <h2 className="text-base font-black uppercase text-white mb-1">
+              Liberar Teste Grátis (7 Dias)
+            </h2>
+            <p className="text-xs text-slate-400 mb-4">
+              Informe um e-mail válido para liberar seu acesso gratuito por 7 dias.
+            </p>
+            <form onSubmit={handleConfirmTrialEmail} className="space-y-3">
+              <input
+                type="email"
+                required
+                autoFocus
+                value={trialEmail}
+                onChange={(e) => setTrialEmail(e.target.value)}
+                placeholder="seu@email.com.br"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-white/10 text-sm text-white focus:outline-none focus:border-emerald-500"
+              />
+              {trialError && (
+                <p className="text-xs text-rose-300 font-semibold">{trialError}</p>
+              )}
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowTrialEmailPrompt(false)}
+                  className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs uppercase cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase cursor-pointer"
+                >
+                  OK
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

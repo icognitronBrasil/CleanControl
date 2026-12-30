@@ -1,1 +1,0 @@
-import{a$ as u,af as o}from"./index-DYIfpz63.js";function c(e,n,r){const t=u(e,r==null?void 0:r.in);if(isNaN(n))return o(e,NaN);if(!n)return t;const a=t.getDate(),s=o(e,t.getTime());s.setMonth(t.getMonth()+n+1,0);const f=s.getDate();return a>=f?s:(t.setFullYear(s.getFullYear(),s.getMonth(),a),t)}function M(e,n,r){return c(e,-n,r)}export{c as a,M as s};
