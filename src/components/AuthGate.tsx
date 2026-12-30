@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { verifyLicensedUser } from '../data/licensedUsers';
 
 interface AuthGateProps {
@@ -27,18 +27,34 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   const [trialError, setTrialError] = useState('');
 
   const trialStartedAt = Number(localStorage.getItem(TRIAL_START_KEY) || 0);
-  const isTrialExpired = trialStartedAt > 0 && Date.now() - trialStartedAt > TRIAL_MS;
-  const trialDaysLeft =
-    trialStartedAt > 0 && !isTrialExpired
-      ? Math.max(1, Math.ceil((TRIAL_MS - (Date.now() - trialStartedAt)) / (24 * 60 * 60 * 1000)))
-      : TRIAL_DAYS;
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!trialStartedAt) return;
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [trialStartedAt, session]);
+
+  const remainingMs = trialStartedAt > 0 ? Math.max(0, TRIAL_MS - (nowMs - trialStartedAt)) : TRIAL_MS;
+  const isTrialExpired = trialStartedAt > 0 && remainingMs <= 0;
+
+  const formatCountdown = (ms: number) => {
+    const totalSec = Math.floor(ms / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${days}d ${pad(hours)}:${pad(mins)}:${pad(secs)}`;
+  };
+  const countdownText = formatCountdown(remainingMs);
 
   if (session) {
     return (
       <>
         {session.mode === 'trial' && (
-          <div className="fixed bottom-3 left-3 z-[90] px-3 py-1.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-200 text-[11px] font-black uppercase tracking-wider backdrop-blur-md pointer-events-none shadow-lg">
-            Teste Grátis: {trialDaysLeft} {trialDaysLeft === 1 ? 'dia restante' : 'dias restantes'}
+          <div className="fixed bottom-3 left-3 z-[90] px-3 py-1.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-200 text-[11px] font-black uppercase tracking-wider tabular-nums backdrop-blur-md pointer-events-none shadow-lg">
+            Teste Grátis: {countdownText}
           </div>
         )}
         {children}
@@ -202,9 +218,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
           className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider transition cursor-pointer disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed"
         >
           {isTrialExpired
-            ? 'Período de Teste Encerrado (0 dias restantes)'
+            ? 'Período de Teste Encerrado (0d 00:00:00)'
             : trialStartedAt > 0
-              ? `Continuar Teste Grátis (${trialDaysLeft} ${trialDaysLeft === 1 ? 'dia restante' : 'dias restantes'})`
+              ? `Continuar Teste Grátis (${countdownText})`
               : 'Testar Grátis por 7 Dias'}
         </button>
 
