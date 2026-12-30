@@ -1,0 +1,42 @@
+{
+  "users": [
+    {
+      "companyName": "Melissa",
+      "document": "",
+      "contactName": "Mel",
+      "phone": "",
+      "email": "melissapilon87@gmail.com",
+      "password": "melissa2026",
+      "planId": "anual",
+      "paymentMethod": "PIX",
+      "price": 0,
+      "expiresAt": "2027-12-30"
+    }
+  ],
+  "plans": [
+    {
+      "id": "mensal",
+      "name": "Mensal (30 dias)",
+      "days": 30,
+      "price": 150
+    },
+    {
+      "id": "trimestral",
+      "name": "Trimestral (90 dias)",
+      "days": 90,
+      "price": 450
+    },
+    {
+      "id": "semestral",
+      "name": "Semestral (180 dias)",
+      "days": 180,
+      "price": 650
+    },
+    {
+      "id": "anual",
+      "name": "Anual (365 dias)",
+      "days": 365,
+      "price": 850
+    }
+  ]
+}
