@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { verifyLicensedUser } from '../data/licensedUsers';
+import { fetchAndVerifyLicensedUser } from '../data/licensedUsers';
 
 interface AuthGateProps {
   children: React.ReactNode;
@@ -8,9 +8,20 @@ interface AuthGateProps {
 const SESSION_KEY = 'cleancontrol_web_session';
 const TRIAL_START_KEY = 'cleancontrol_trial_started_at';
 const TRIAL_EMAIL_KEY = 'cleancontrol_trial_email';
+const DEVICE_ID_KEY = 'cleancontrol_device_id';
 const TRIAL_DAYS = 7;
 const TRIAL_MS = TRIAL_DAYS * 24 * 60 * 60 * 1000;
 const WEB3FORMS_ACCESS_KEY = '779daa8b-6536-4e51-a2b6-856ebfc38c2c';
+
+function getOrCreateDeviceId(): string {
+  let id = localStorage.getItem(DEVICE_ID_KEY);
+  if (!id) {
+    const rand = Math.random().toString(36).substring(2, 10).toUpperCase();
+    id = `CC-${rand.slice(0, 4)}-${rand.slice(4, 8)}`;
+    localStorage.setItem(DEVICE_ID_KEY, id);
+  }
+  return id;
+}
 
 export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   const [session, setSession] = useState<{
@@ -66,19 +77,37 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
 
   const isFormValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && password.length >= 4;
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isFormValid) return;
     setError('');
 
-    const res = verifyLicensedUser(email, password);
+    const deviceId = getOrCreateDeviceId();
+    const res = await fetchAndVerifyLicensedUser(email, password, deviceId);
     if (!res.valid) {
       if (res.reason === 'expired') {
-        setError('Seu contrato expirou. Entre em contato para renovar e continuar usando.');
+        setError('Licença expirou, entre em contato para renovação.');
+      } else if (res.reason === 'wrong_device') {
+        setError('Esta licença está vinculada a outro computador.');
       } else {
         setError('E-mail ou senha inválidos.');
       }
       return;
+    }
+
+    if (!res.user?.deviceId) {
+      fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          access_key: WEB3FORMS_ACCESS_KEY,
+          subject: `Vincular Máquina CleanControl: ${res.user!.email}`,
+          from_name: 'CleanControl Licenças',
+          email: res.user!.email,
+          device_id: deviceId,
+          mensagem: `Primeiro login de ${res.user!.companyName} (${res.user!.email}). ID da Máquina: ${deviceId}`,
+        }),
+      }).catch(() => {});
     }
 
     document.documentElement.requestFullscreen?.().catch(() => {});
@@ -89,6 +118,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
       expiresAt: res.user!.expiresAt,
     };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(data));
+    localStorage.setItem('cleancontrol_desktop_license', JSON.stringify(data));
     localStorage.setItem('cleancontrol_operator_name', res.user!.companyName);
     setSession(data);
   };

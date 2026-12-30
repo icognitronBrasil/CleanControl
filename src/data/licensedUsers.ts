@@ -25,6 +25,7 @@ export interface LicensedUser {
   password: string;
   companyName: string;
   expiresAt: string; // YYYY-MM-DD
+  deviceId?: string;
 }
 
 export function getLicensedUsers(): LicensedUser[] {
@@ -39,8 +40,9 @@ export function getLicensedUsers(): LicensedUser[] {
 
 export function verifyLicensedUser(
   email: string,
-  password: string
-): { valid: boolean; reason?: 'not_found' | 'expired'; user?: LicensedUser } {
+  password: string,
+  currentDeviceId?: string
+): { valid: boolean; reason?: 'not_found' | 'expired' | 'wrong_device'; user?: LicensedUser } {
   const users = getLicensedUsers();
   const normalizedEmail = email.trim().toLowerCase();
   const found = users.find(
@@ -56,5 +58,48 @@ export function verifyLicensedUser(
     return { valid: false, reason: 'expired', user: found };
   }
 
+  if (found.deviceId && currentDeviceId && found.deviceId.trim() !== currentDeviceId.trim()) {
+    return { valid: false, reason: 'wrong_device', user: found };
+  }
+
   return { valid: true, user: found };
+}
+
+const GITHUB_LICENSES_URL =
+  'https://raw.githubusercontent.com/icognitronBrasil/CleanControl/main/src/data/licensedUsers.ts';
+
+export async function fetchAndVerifyLicensedUser(
+  email: string,
+  password: string,
+  currentDeviceId?: string
+): Promise<{ valid: boolean; reason?: 'not_found' | 'expired' | 'wrong_device'; user?: LicensedUser }> {
+  try {
+    const res = await fetch(`${GITHUB_LICENSES_URL}?t=${Date.now()}`, { cache: 'no-store' });
+    if (res.ok) {
+      const text = await res.text();
+      const match = text.match(/const ENCRYPTED_LICENSES_PAYLOAD = '(.*?)';/);
+      if (match && match[1]) {
+        const json = xorDecrypt(match[1], SECRET_KEY);
+        const remoteUsers: LicensedUser[] = JSON.parse(json);
+        if (Array.isArray(remoteUsers)) {
+          const normalizedEmail = email.trim().toLowerCase();
+          const found = remoteUsers.find(
+            (u) => u.email.trim().toLowerCase() === normalizedEmail && u.password === password
+          );
+          if (!found) return { valid: false, reason: 'not_found' };
+          const expiry = new Date(`${found.expiresAt}T23:59:59`);
+          if (isNaN(expiry.getTime()) || Date.now() > expiry.getTime()) {
+            return { valid: false, reason: 'expired', user: found };
+          }
+          if (found.deviceId && currentDeviceId && found.deviceId.trim() !== currentDeviceId.trim()) {
+            return { valid: false, reason: 'wrong_device', user: found };
+          }
+          return { valid: true, user: found };
+        }
+      }
+    }
+  } catch {
+    // Offline fallback para a lista local embutida
+  }
+  return verifyLicensedUser(email, password, currentDeviceId);
 }
