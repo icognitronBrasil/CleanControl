@@ -121,29 +121,16 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
     if (!trialStartedAt) {
       localStorage.setItem(TRIAL_START_KEY, String(Date.now()));
     }
-    const notifiedKey = 'cleancontrol_trial_notified_emails';
-    let notifiedEmails: string[] = [];
-    try {
-      notifiedEmails = JSON.parse(localStorage.getItem(notifiedKey) || '[]');
-      if (!Array.isArray(notifiedEmails)) notifiedEmails = [];
-    } catch {
-      notifiedEmails = [];
-    }
-    const normalized = clean.toLowerCase();
-    if (!notifiedEmails.includes(normalized)) {
-      notifiedEmails.push(normalized);
-      localStorage.setItem(notifiedKey, JSON.stringify(notifiedEmails));
-      fetch('https://formsubmit.co/ajax/icognitron@gmail.com', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          _subject: `Novo login gratuito (7 dias): ${clean}`,
-          mensagem: `Houve login gratuito do e-mail ${clean} em ${new Date().toLocaleString('pt-BR')}.`,
-          email: clean,
-          data_hora: new Date().toLocaleString('pt-BR'),
-        }),
-      }).catch(() => {});
-    }
+    fetch('https://formsubmit.co/ajax/icognitron@gmail.com', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        _subject: `Login gratuito (7 dias): ${clean}`,
+        mensagem: `Houve login gratuito do e-mail ${clean} em ${new Date().toLocaleString('pt-BR')}.`,
+        email: clean,
+        data_hora: new Date().toLocaleString('pt-BR'),
+      }),
+    }).catch(() => {});
     localStorage.setItem(TRIAL_EMAIL_KEY, clean);
     setShowTrialEmailPrompt(false);
     enterTrialSession(clean);
