@@ -23,6 +23,18 @@
       "paymentMethod": "PIX",
       "price": 850,
       "expiresAt": "2027-12-30"
+    },
+    {
+      "companyName": "teste",
+      "document": "",
+      "contactName": "",
+      "phone": "",
+      "email": "eu@gmail.com",
+      "password": "123",
+      "planId": "mensal",
+      "paymentMethod": "PIX",
+      "price": 150,
+      "expiresAt": "2027-01-29"
     }
   ],
   "plans": [
